@@ -167,6 +167,14 @@ export async function drainQueueOnce(options?: {
         await reconcileComments().catch((error) =>
           console.error("[Drain] Comment reconciliation failed:", error)
         );
+        // Self-heal webhook subscriptions: accounts connected before
+        // messaging_postbacks was added to subscribed_fields never receive
+        // follow-gate button taps, and Meta may block the reconnect dialog
+        // needed to fix it manually. Re-subscribing is idempotent and cheap
+        // (one call per connected account, every 5 minutes).
+        await resubscribeWebhookAccounts().catch((error) =>
+          console.error("[Drain] Webhook re-subscription failed:", error)
+        );
       }
     }
 
@@ -193,6 +201,32 @@ export async function drainQueueOnce(options?: {
     if (workerConnection) {
       const conn: Redis = workerConnection;
       await conn.quit().catch(() => conn.disconnect());
+    }
+  }
+}
+
+async function resubscribeWebhookAccounts(): Promise<void> {
+  const [{ prisma }, { decryptToken }, { subscribeInstagramAccountToWebhooks }] =
+    await Promise.all([
+      import("@/lib/db/client"),
+      import("@/lib/meta/oauth"),
+      import("@/lib/meta/client"),
+    ]);
+  const accounts = await prisma.instagramAccount.findMany({
+    where: { provider: "META" },
+    select: { instagramId: true, accessToken: true, metaLogin: true },
+  });
+  for (const account of accounts) {
+    try {
+      await subscribeInstagramAccountToWebhooks(account.instagramId, {
+        accessToken: decryptToken(account.accessToken),
+        unifiedLogin: account.metaLogin === "UNIFIED",
+      });
+    } catch (error) {
+      console.error(
+        `[Drain] Re-subscribe failed for ${account.instagramId}:`,
+        error
+      );
     }
   }
 }

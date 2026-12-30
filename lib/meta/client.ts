@@ -970,7 +970,10 @@ export async function subscribeInstagramAccountToWebhooks(
         Authorization: `Bearer ${accessToken}`,
       },
       body: JSON.stringify({
-        subscribed_fields: ["comments", "messages"],
+        // messaging_postbacks is required for follow-gate / opening-DM button
+        // taps to reach the webhook; without it Meta never delivers postback
+        // events and the button appears dead (verified live 31 Dec 2026).
+        subscribed_fields: ["comments", "messages", "messaging_postbacks"],
       }),
     }
   );

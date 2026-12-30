@@ -1783,9 +1783,11 @@ async function recordWorkerFailure(
   }
 }
 
-export function createDMWorker(): Worker<DmQueueJob> {
+export function createDMWorker(
+  connection: import("ioredis").default = getRedisConnection()
+): Worker<DmQueueJob> {
   const worker = new Worker<DmQueueJob>("dm-processing", processJob, {
-    connection: getRedisConnection(),
+    connection,
     concurrency: 5,
     settings: {
       backoffStrategy: (attemptsMade: number) =>

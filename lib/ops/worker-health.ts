@@ -38,7 +38,8 @@ function parseJson<T>(value: string | null): T | null {
 }
 
 export async function recordWorkerHeartbeat(
-  heartbeat: Omit<WorkerHeartbeat, "checkedAt" | "status" | "worker">
+  heartbeat: Omit<WorkerHeartbeat, "checkedAt" | "status" | "worker">,
+  redis: import("ioredis").default = getRedisConnection()
 ) {
   const payload: WorkerHeartbeat = {
     ...heartbeat,
@@ -47,7 +48,7 @@ export async function recordWorkerHeartbeat(
     checkedAt: new Date().toISOString(),
   };
 
-  await getRedisConnection().set(
+  await redis.set(
     WORKER_HEALTH_KEY,
     JSON.stringify(payload),
     "EX",

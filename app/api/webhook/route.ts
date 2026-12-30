@@ -1,10 +1,13 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
 import {
   parseCommentEvents,
   verifyWebhookSignature,
 } from "@/lib/meta/webhook";
 import { processInstagramWebhook } from "@/lib/queue/process-webhook";
+import { drainQueueOnce } from "@/lib/queue/drain";
+
+export const maxDuration = 60;
 
 
 export async function GET(request: NextRequest) {
@@ -63,6 +66,13 @@ export async function POST(request: NextRequest) {
 
   try {
     await processInstagramWebhook({ payload: payload as Parameters<typeof parseCommentEvents>[0], provider: 'META' });
+    // Serverless: no always-on worker, so drain the queue right after
+    // responding to Meta. The 1-minute cron drain is the safety net.
+    after(async () => {
+      await drainQueueOnce({ budgetMs: 55_000, sweep: false }).catch((error) =>
+        console.error("[Webhook] Immediate queue drain failed:", error)
+      );
+    });
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ success: false, error: 'Webhook processing failed' }, { status: 500 });

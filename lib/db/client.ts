@@ -22,7 +22,12 @@ function createPrismaClient() {
     adapter: new PrismaPg({
       connectionString: databaseUrl,
       max: Number(process.env.DB_POOL_MAX ?? 3),
-      idleTimeoutMillis: 10_000,
+      // 55s (was 10s): on serverless, closing pooled connections after 10s
+      // idle made almost every dashboard/API request pay a fresh cross-region
+      // TLS + auth handshake to Neon. Keeping them warm for just under a
+      // minute removes that lag while still releasing connections promptly.
+      idleTimeoutMillis: 55_000,
+      keepAlive: true,
     }),
   });
 }

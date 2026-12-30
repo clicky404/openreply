@@ -200,9 +200,10 @@ export async function GET(request: NextRequest) {
     user?.email?.split("@")[0] ||
     null;
 
-  return NextResponse.json({
-    success: true,
-    data: {
+  return NextResponse.json(
+    {
+      success: true,
+      data: {
       userName: firstName,
       contactsCount: contactRows.length,
       workspace,
@@ -222,7 +223,17 @@ export async function GET(request: NextRequest) {
       ctrThisMonth: calculateCtr(clicksThisMonth, dmsSentMonth),
       topKeywords,
       dailyDMs,
-      recentLogs,
+        recentLogs,
+      },
     },
-  });
+    {
+      headers: {
+        // Private browser cache: revisiting the dashboard within 15s is
+        // instant, and stale-while-revalidate keeps navigation lag-free
+        // while fresh numbers load in the background.
+        "Cache-Control":
+          "private, max-age=15, stale-while-revalidate=60",
+      },
+    }
+  );
 }
